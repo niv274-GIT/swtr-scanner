@@ -264,10 +264,12 @@ function scoreCandidate(ticker, allHighs, allLows, allCloses) {
   score += widthFit;
   score = Math.max(0, Math.min(100, score));
 
-  // Gate (RANGING already required above): quality score, break discipline and
-  // enough default-trade replays. Width and touches only count through the score;
-  // the replay hit rate is reported, not gated.
-  const isCandidate = score >= 70 && breakRate <= 15 && replay.trades >= 3;
+  // Gate (RANGING already required above): quality score, break discipline, and
+  // a default trade that replayed often enough and won often enough. Width and
+  // touches only count through the score.
+  const isCandidate =
+    score >= 70 && breakRate <= 15 &&
+    replay.trades >= 3 && replay.hitRate >= 60;
   return {
     ticker, isCandidate, score: Math.round(score), verdict:r.verdict,
     support: +support.toFixed(2), resistance: +resistance.toFixed(2),
