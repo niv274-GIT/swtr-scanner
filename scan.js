@@ -216,6 +216,8 @@ function replayDefaultTrade(highs, lows, support, resistance, atr) {
   return { trades, wins, losses, hitRate: trades ? wins/trades*100 : 0 };
 }
 
+const TOP_N = 40;          // candidates kept in "top" (what the app and near.js read)
+const PUSH_LINES = 8;      // candidates listed in the push; Expo caps the payload at 4 KB
 const DETECT_BARS = 180;   // level detection window; the replay uses every fetched bar
 
 function scoreCandidate(ticker, allHighs, allLows, allCloses) {
@@ -262,14 +264,10 @@ function scoreCandidate(ticker, allHighs, allLows, allCloses) {
   score += widthFit;
   score = Math.max(0, Math.min(100, score));
 
-  // Tighter gate: tradeable width, well-tested, disciplined, quality score,
-  // and the default trade actually worked on the full history.
-  const isCandidate =
-    rangePct >= 8 && rangePct <= 28 &&
-    totalTouches >= 6 &&
-    breakRate <= 20 &&
-    score >= 70 &&
-    replay.trades >= 4 && replay.hitRate >= 60;
+  // Gate (RANGING already required above): quality score, break discipline and
+  // enough default-trade replays. Width and touches only count through the score;
+  // the replay hit rate is reported, not gated.
+  const isCandidate = score >= 70 && breakRate <= 15 && replay.trades >= 3;
   return {
     ticker, isCandidate, score: Math.round(score), verdict:r.verdict,
     support: +support.toFixed(2), resistance: +resistance.toFixed(2),
@@ -324,6 +322,17 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 // ─── Push notification (ported from step2_notify) ────────────────────────────
 
+// POST one Expo message, or an array of up to 100. Returns Expo's response.
+async function postExpo(messages) {
+  const r = await fetch('https://exp.host/--/api/v2/push/send', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(messages),
+  });
+  const json = await r.json();
+  console.log('Push response:', JSON.stringify(json));
+  return json;
+}
+
 async function sendPush(result) {
   const EXPO_TOKEN = process.env.EXPO_PUSH_TOKEN;
   if (!EXPO_TOKEN) { console.log('No EXPO_PUSH_TOKEN set — skipping push.'); return; }
@@ -336,25 +345,23 @@ async function sendPush(result) {
   if (!top || top.length === 0) {
     body = `Scanned ${scanned} stocks — no clean range candidates this week. Market may be trending. (${errors} skipped)`;
   } else {
-    const lines = top.map(c => {
+    const lines = top.slice(0, PUSH_LINES).map(c => {
       const star = c.score >= 75 ? '⭐' : '·';
       return `${star} ${c.ticker}  $${c.support}–$${c.resistance} (${c.rangePct}%)  quality ${c.score} · ${c.replayWins}W/${c.replayLosses}L · ${c.breakRate}% brk`;
     });
-    body = `${totalCandidates} range candidates found. Top ${top.length} for validation:\n\n${lines.join('\n')}\n\nHand-validate before adding to watchlist.`;
+    const more = top.length - lines.length;
+    const kept = totalCandidates > top.length ? `, best ${top.length} kept` : '';
+    body = `${totalCandidates} range candidates found${kept}. Top ${lines.length} by quality:\n\n${lines.join('\n')}${more > 0 ? `\n+${more} more in Discover` : ''}\n\nHand-validate before adding to watchlist.`;
   }
 
   const notification = {
     to: EXPO_TOKEN,
     title: `SWTR — Weekly Range Scan · ${time}`,
     body, sound: 'default', priority: 'high',
-    data: { type: 'range_scan', candidates: JSON.stringify(top || []), scannedAt: new Date().toISOString() },
+    data: { type: 'range_scan', scannedAt: new Date().toISOString() },
   };
 
-  const r = await fetch('https://exp.host/--/api/v2/push/send', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(notification),
-  });
-  console.log('Push response:', JSON.stringify(await r.json()));
+  await postExpo(notification);
 }
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
@@ -398,7 +405,7 @@ async function main() {
   }
 
   candidates.sort((a, b) => b.score - a.score);
-  const top = candidates.slice(0, 8);
+  const top = candidates.slice(0, TOP_N);
   const payload = { scannedAt: new Date().toISOString(), scanned, errors, totalCandidates: candidates.length, top };
 
   fs.writeFileSync('candidates.json', JSON.stringify(payload, null, 2));
@@ -407,4 +414,6 @@ async function main() {
   await sendPush(payload);
 }
 
-main().catch(e => { console.error(e); process.exit(1); });
+if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
+
+module.exports = { postExpo, sendPush, scoreCandidate };

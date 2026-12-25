@@ -1,0 +1,43 @@
+name: SWTR Near Support
+
+on:
+  schedule:
+    # 17:30 UTC on weekdays: US market open all year (13:30 EDT / 12:30 EST).
+    - cron: '30 17 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      threshold:
+        description: 'Max % above support'
+        default: '3'
+
+permissions:
+  contents: write      # allow the job to commit near.json back to the repo
+
+jobs:
+  near:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check candidates near support
+        env:
+          FINNHUB_KEY: ${{ secrets.FINNHUB_KEY }}
+          EXPO_PUSH_TOKEN: ${{ secrets.EXPO_PUSH_TOKEN }}
+          THRESHOLD: ${{ inputs.threshold || '3' }}
+        run: node near.js
+
+      - name: Commit near.json
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add near.json
+          git commit -m "Near support check" || echo "No changes to commit"
+          git pull --rebase   # scan.yml also commits to main
+          git push
