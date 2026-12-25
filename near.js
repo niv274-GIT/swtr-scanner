@@ -8,6 +8,7 @@ const fs = require('fs');
 const { postExpo } = require('./scan.js');
 
 const CALL_GAP_MS   = 1300;   // ~46 calls/min, under the 50/min cap
+const MIN_HIT_RATE  = 60;     // replay hit rate floor, same as the app's Discover verdict
 const COOLDOWN_DAYS = 3;      // no repeat push for a ticker within this many days
 const DAY_MS        = 24 * 60 * 60 * 1000;
 
@@ -37,7 +38,9 @@ async function main() {
   const threshold = process.env.THRESHOLD ? Number(process.env.THRESHOLD) : 3;
   if (!(threshold >= 0)) throw new Error(`Bad THRESHOLD: ${process.env.THRESHOLD}`);
 
-  const { top = [] } = JSON.parse(fs.readFileSync('candidates.json', 'utf8'));
+  const feed = JSON.parse(fs.readFileSync('candidates.json', 'utf8')).top || [];
+  const top = feed.filter(c => !(c.replayHitRate < MIN_HIT_RATE));
+  if (top.length < feed.length) console.log(`Skipping ${feed.length - top.length} with a replay hit rate under ${MIN_HIT_RATE}%`);
   const now = new Date();
 
   // Drop expired entries so the map stays small.
