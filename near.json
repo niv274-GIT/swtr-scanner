@@ -1,0 +1,37 @@
+{
+  "at": "2026-12-25T03:00:53.191Z",
+  "near": [
+    {
+      "ticker": "LECO",
+      "price": 264.42,
+      "distancePct": 6.4
+    },
+    {
+      "ticker": "RPM",
+      "price": 102.34,
+      "distancePct": 5
+    },
+    {
+      "ticker": "CSL",
+      "price": 399.68,
+      "distancePct": 24.3
+    },
+    {
+      "ticker": "FLS",
+      "price": 84.65,
+      "distancePct": 24.1
+    },
+    {
+      "ticker": "ALV",
+      "price": 119.83,
+      "distancePct": 7.9
+    }
+  ],
+  "lastNotified": {
+    "LECO": "2026-12-25T03:00:53.191Z",
+    "RPM": "2026-12-25T03:00:53.191Z",
+    "CSL": "2026-12-25T03:00:53.191Z",
+    "FLS": "2026-12-25T03:00:53.191Z",
+    "ALV": "2026-12-25T03:00:53.191Z"
+  }
+}
