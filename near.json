@@ -1,13 +1,19 @@
 {
-  "at": "2026-12-30T23:54:01.362Z",
+  "at": "2026-12-31T22:44:41.058Z",
   "near": [
     {
+      "ticker": "LECO",
+      "price": 254.49,
+      "distancePct": 1.8
+    },
+    {
       "ticker": "LPX",
-      "price": 67.16,
-      "distancePct": 2.4
+      "price": 66.55,
+      "distancePct": 1.5
     }
   ],
   "lastNotified": {
-    "LPX": "2026-12-30T23:54:01.362Z"
+    "LPX": "2026-12-30T23:54:01.362Z",
+    "LECO": "2026-12-31T22:44:41.058Z"
   }
 }
